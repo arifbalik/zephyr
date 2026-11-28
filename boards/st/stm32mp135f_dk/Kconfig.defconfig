@@ -28,4 +28,8 @@ configdefault NET_IF_MAX_IPV6_COUNT
 configdefault ZVFS_POLL_MAX
 	default 8
 
+# SDMMC1 runs from the 64 MHz HSI, not from a 48 MHz clock
+configdefault SDMMC_STM32_CLOCK_CHECK
+	default n
+
 endif # BOARD_STM32MP135F_DK
