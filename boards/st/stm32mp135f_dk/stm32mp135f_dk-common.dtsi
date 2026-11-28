@@ -265,10 +265,12 @@
 			regulator-name = "bst_out";
 		};
 
+		/* Supplies the camera sensor, which needs time after power-up */
 		v3v3_sw: pwr_sw2 {
 			regulator-name = "v3v3_sw";
 			regulator-boot-on;
 			regulator-active-discharge = <1>;
+			startup-delay-us = <20000>;
 		};
 	};
 };
