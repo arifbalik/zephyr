@@ -201,6 +201,47 @@ instance:
 The card can be written in the board: built with sysbuild and flashed as above, the
 :zephyr:code-sample:`usb-mass` sample presents the card to the host as a USB disk.
 
+Booting with TF-A
+=================
+
+`TF-A`_ BL2 can initialize the DDR instead of the loader. With
+:kconfig:option:`CONFIG_BUILD_WITH_TFA`, the build also compiles BL2 for the board from the
+``trusted-firmware-a`` module, and packs the application as BL32 in a FIP: BL2 starts it in secure
+state at its load address, loads no BL33, and opens the DDR to the CPU and to the bus masters.
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: stm32mp135f_dk
+   :gen-args: -DCONFIG_BUILD_WITH_TFA=y
+   :goals: build
+
+The build writes ``tfa/stm32mp1/release/tf-a-stm32mp135f-dk.stm32`` (BL2) and ``zephyr/fip.bin``.
+TF-A clocks the system counter from the HSE, so the image sets
+:kconfig:option:`CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC` to the HSE frequency.
+
+With the boot switches on USB boot (SW1 to 000), the Boot ROM takes BL2 on alternate setting 0 of
+the DFU device ``0483:df11``, then BL2 shows up as a DFU device with the same ID and takes the FIP on
+alternate setting 0. Each step ends with a DFU detach request:
+
+.. code-block:: console
+
+   dfu-util -d 0483:df11 -a 0 -D build/tfa/stm32mp1/release/tf-a-stm32mp135f-dk.stm32
+   dfu-util -d 0483:df11 -a 0 -e
+   dfu-util -d 0483:df11 -a 0 -D build/zephyr/fip.bin
+   dfu-util -d 0483:df11 -a 0 -e
+
+With the boot switches on SD card boot (SW1 to 101), the Boot ROM loads BL2 from the GPT partitions
+``fsbl1`` and ``fsbl2``, and BL2 the FIP from the partition ``fip``, for instance:
+
+.. code-block:: console
+
+   truncate -s 64M sdcard.img
+   sgdisk -o -a 1 -n 1:128:+256K -c 1:fsbl1 -n 2:0:+256K -c 2:fsbl2 \
+          -n 3:0:+32M -c 3:fip sdcard.img
+   dd if=build/tfa/stm32mp1/release/tf-a-stm32mp135f-dk.stm32 of=sdcard.img seek=128 conv=notrunc
+   dd if=build/tfa/stm32mp1/release/tf-a-stm32mp135f-dk.stm32 of=sdcard.img seek=640 conv=notrunc
+   dd if=build/zephyr/fip.bin of=sdcard.img seek=1152 conv=notrunc
+
 Debugging
 =========
 
@@ -264,6 +305,9 @@ References
 
 .. _dfu-util:
    https://dfu-util.sourceforge.net/
+
+.. _TF-A:
+   https://trustedfirmware-a.readthedocs.io/en/latest/plat/st/stm32mp1.html
 
 .. _STM32MP135F_DK Hardware Description:
    https://wiki.stmicroelectronics.cn/stm32mpu/wiki/STM32MP135x-DK_-_hardware_description
