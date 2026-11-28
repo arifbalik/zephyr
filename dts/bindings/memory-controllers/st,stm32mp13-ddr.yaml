@@ -1,0 +1,45 @@
+# Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  STM32MP13 DDR controller (DDRCTRL) and DDR PHY (DDRPHYC).
+
+  The driver powers the DDR, initializes and trains it with the STM32Cube HAL
+  DDR driver, then tests it. The HAL settings for the memory part are selected
+  with the MEMC_STM32MP13_DDR_SETTINGS Kconfig choice.
+
+  Only an image that does not run from DDR can enable this node, for example
+  a first-stage loader in SYSRAM. The SoC then maps the DDR window and opens
+  the TZC for it. PLL2 R, the DDR PHY clock, must already run at the memory
+  speed of the selected settings, within 10 %.
+
+  &ddr {
+      vdd-supply = <&vdd_ddr>;
+      vref-supply = <&vref_ddr>;
+      status = "okay";
+  };
+
+compatible: "st,stm32mp13-ddr"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+
+  clocks:
+    required: true
+    description: |
+      Gate of the DDR memory cipher engine (DDRMCE), which sits between the
+      AXI bus and the DDR controller. The HAL handles the gates of the
+      controller and the PHY in RCC_DDRITFCR.
+
+  vdd-supply:
+    type: phandle
+    description: |
+      DDR supply (VDD and VDDQ), enabled first.
+
+  vref-supply:
+    type: phandle
+    description: |
+      DDR reference voltage (VREF), enabled after vdd-supply.

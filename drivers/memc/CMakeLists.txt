@@ -45,8 +45,17 @@ zephyr_library_sources_ifdef(CONFIG_MEMC_SAM_SMC memc_sam_smc.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_SILABS_SIWX91X_QSPI memc_silabs_siwx91x_qspi.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_SMARTBOND memc_smartbond_nor_psram.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_STM32 memc_stm32.c)
+zephyr_library_sources_ifdef(CONFIG_MEMC_STM32MP13_DDR memc_stm32mp13_ddr.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_STM32_NOR_PSRAM memc_stm32_nor_psram.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_STM32_OSPI_PSRAM memc_stm32_ospi_psram.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_STM32_SDRAM memc_stm32_sdram.c)
 zephyr_library_sources_ifdef(CONFIG_MEMC_STM32_XSPI_PSRAM memc_stm32_xspi_psram.c)
 # zephyr-keep-sorted-stop
+
+if(CONFIG_MEMC_STM32MP13_DDR)
+  # The HAL DDR driver takes its settings header from the DDR_TYPE_* define.
+  # DCACHE_OFF stops it turning the data cache off around its DDR tests, which
+  # would bypass dirty cache lines of the stack and data: the SoC maps the DDR
+  # not cacheable instead.
+  zephyr_compile_definitions(${CONFIG_MEMC_STM32MP13_DDR_HAL_TYPE} DCACHE_OFF)
+endif()
