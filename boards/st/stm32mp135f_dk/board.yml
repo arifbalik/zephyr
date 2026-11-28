@@ -6,3 +6,8 @@ board:
     - name: stm32mp135fxx
       variants:
         - name: sysram
+# The Boot ROM starts the loader on a detach request and the loader then takes
+# the application, so every image leaves DFU mode (soc/st/stm32/soc.yml keeps
+# the STM32 devices in DFU mode until the last image).
+runners:
+  run_once: {}
