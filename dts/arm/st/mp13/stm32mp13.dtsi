@@ -444,6 +444,24 @@
 			status = "disabled";
 		};
 
+		usbotg_hs: usb@49000000 {
+			compatible = "st,stm32n6-otghs", "st,stm32-otghs";
+			reg = <0x49000000 0x40000>;
+			/*
+			 * The kernel clock is the 48 MHz output of the USBPHYC PLL,
+			 * which runs from the USBPHYC input clock (HSE).
+			 */
+			clocks = <&rcc STM32_CLOCK(AHB2, 8)>,
+				 <&rcc STM32_SRC_HSE USBOTG_SEL(1)>;
+			interrupts = <GIC_SPI 96 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			interrupt-names = "otghs";
+			num-bidir-endpoints = <9>;
+			ram-size = <3808>;
+			maximum-speed = "high-speed";
+			phys = <&usbphyc>;
+			status = "disabled";
+		};
+
 		usart1: serial@4c000000 {
 			compatible = "st,stm32-uart";
 			reg = <0x4c000000 0x400>;
@@ -857,6 +875,16 @@
 			      <0x5a004000 0x1000>;
 			reg-names = "ctrl", "phy";
 			clocks = <&rcc STM32_CLOCK(AHB6, 1)>;
+			status = "disabled";
+		};
+
+		usbphyc: usbphyc@5a006000 {
+			compatible = "st,stm32mp13-usbphyc";
+			reg = <0x5a006000 0x1000>;
+			clocks = <&rcc STM32_CLOCK(APB4, 16)>,
+				 <&rcc STM32_SRC_HSE USBPHY_SEL(0)>;
+			clock-names = "gate", "mux";
+			#phy-cells = <0>;
 			status = "disabled";
 		};
 
