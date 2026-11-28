@@ -59,6 +59,11 @@ static struct arm_mmu_l2_page_table_status
 static uint32_t arm_mmu_l2_tables_free = CONFIG_ARM_MMU_NUM_L2_TABLES;
 static uint32_t arm_mmu_l2_next_free_table;
 
+#ifdef CONFIG_XIP
+/* End of the ROM region content, from the linker script */
+extern char __rom_region_used_end[];
+#endif
+
 /*
  * Static definition of all code & data memory regions of the
  * current Zephyr image. This information must be available &
@@ -112,6 +117,19 @@ static const struct arm_mmu_flat_range mmu_zephyr_ranges[] = {
 		   MPERM_R |
 		   MATTR_CACHE_OUTER_WB_nWA | MATTR_CACHE_INNER_WB_nWA |
 		   MATTR_MAY_MAP_L1_SECTION},
+#ifdef CONFIG_XIP
+	/*
+	 * Mark the rest of the ROM region read only and non-executable: the
+	 * initial values of the data and the read-only output sections that
+	 * zephyr_linker_sources(SECTIONS ...) places at the end of the image
+	 */
+	{ .name  = "zephyr_rom_tail",
+	  .start = (uint32_t)__data_region_load_start,
+	  .end   = (uint32_t)__rom_region_used_end,
+	  .attrs = MT_NORMAL | MATTR_SHARED |
+		   MPERM_R |
+		   MATTR_CACHE_OUTER_WB_nWA | MATTR_CACHE_INNER_WB_nWA},
+#endif
 #ifdef CONFIG_NOCACHE_MEMORY
 	/* Mark nocache segment read / write and non-executable */
 	{ .name  = "nocache",

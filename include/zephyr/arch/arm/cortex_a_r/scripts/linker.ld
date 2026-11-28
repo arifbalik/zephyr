@@ -402,6 +402,7 @@ GROUP_END(OCM)
     /* To provide the image size as a const expression,
      * calculate this value here. */
     _flash_used = LOADADDR(.last_section) + SIZEOF(.last_section) - __rom_region_start;
+    __rom_region_used_end = LOADADDR(.last_section) + SIZEOF(.last_section);
 
     SECTION_DATA_PROLOGUE(_BSS_SECTION_NAME,(NOLOAD), BSS_ALIGN)
     {
