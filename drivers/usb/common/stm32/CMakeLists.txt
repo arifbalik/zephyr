@@ -31,6 +31,7 @@ if(CONFIG_STM32_USB_COMMON)
     # on USBPHYC nodes as each compatible indicates a different programming model.
     zephyr_library_sources_ifdef(CONFIG_DT_HAS_ST_STM32F7_USBPHYC_ENABLED phy_usbphyc_f7.c)
     zephyr_library_sources_ifdef(CONFIG_DT_HAS_ST_STM32N6_USBPHYC_ENABLED phy_usbphyc_n6.c)
+    zephyr_library_sources_ifdef(CONFIG_DT_HAS_ST_STM32MP13_USBPHYC_ENABLED phy_usbphyc_mp13.c)
     zephyr_library_sources_ifdef(CONFIG_DT_HAS_ST_STM32_USBPHYC_ENABLED phy_usbphyc_rcc.c)
   endif()
   zephyr_library_sources_ifdef(CONFIG_STM32_PHY_U5OTGHSPHY phy_u5otghs.c)

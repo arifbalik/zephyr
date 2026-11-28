@@ -62,6 +62,19 @@ int stm32_usb_pwr_enable(void)
 		LOG_INF("PWR not active yet");
 		k_msleep(100);
 	}
+#elif defined(CONFIG_SOC_SERIES_STM32MP13X)
+	/* Enable the 1.1 V and 1.8 V HS PHY supplies */
+	LL_PWR_Enable1V1Regulator();
+	LL_PWR_Enable1V8Regulator();
+	while ((LL_PWR_IsActiveFlag_R1V1() == 0U) || (LL_PWR_IsActiveFlag_R1V8() == 0U)) {
+		/* Wait for the regulators to be ready */
+	}
+
+	/* Enable VDD3V3_USBHS monitoring */
+	LL_PWR_EnableUSBVoltageDetector();
+	while (LL_PWR_IsActiveFlag_USB() == 0U) {
+		/* Wait for VDD3V3_USBHS ready */
+	}
 #elif defined(CONFIG_SOC_SERIES_STM32H7RSX)
 	/*
 	 * The Vdd33USB voltage detector (mandatory for USB usage)
@@ -194,6 +207,10 @@ int stm32_usb_pwr_disable(void)
 #	endif /* PWR_USBSCR_USB33SV */
 #elif defined(CONFIG_SOC_SERIES_STM32H7X)
 	LL_PWR_DisableUSBVoltageDetector();
+#elif defined(CONFIG_SOC_SERIES_STM32MP13X)
+	LL_PWR_DisableUSBVoltageDetector();
+	LL_PWR_Disable1V8Regulator();
+	LL_PWR_Disable1V1Regulator();
 #elif defined(CONFIG_SOC_SERIES_STM32H7RSX)
 	/* Disable HS PHY power regulator (if enabled) */
 	LL_PWR_DisableUSBHSPHYReg();
