@@ -831,6 +831,15 @@
 			};
 		};
 
+		ddr: memory-controller@5a003000 {
+			compatible = "st,stm32mp13-ddr";
+			reg = <0x5a003000 0x1000>,
+			      <0x5a004000 0x1000>;
+			reg-names = "ctrl", "phy";
+			clocks = <&rcc STM32_CLOCK(AHB6, 1)>;
+			status = "disabled";
+		};
+
 		rtc: rtc@5c004000 {
 			compatible = "st,stm32-rtc";
 			reg = <0x5c004000 0x400>;
