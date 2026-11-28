@@ -8,6 +8,9 @@ if(CONFIG_BOARD_STM32MP135F_DK_STM32MP135FXX_SYSRAM)
   # Boot ROM USB DFU: it runs the image on a detach request
   board_runner_args(dfu-util "--pid=0483:df11" "--alt=0" "--detach")
   include(${ZEPHYR_BASE}/boards/common/dfu-util.board.cmake)
+else()
+  # Sysbuild sets dfu-util when it builds the STM32MP1 loader for the image
+  zephyr_get(BOARD_FLASH_RUNNER SYSBUILD LOCAL)
 endif()
 
 include(${ZEPHYR_BASE}/boards/common/openocd-stm32.board.cmake)

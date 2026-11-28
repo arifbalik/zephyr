@@ -1,0 +1,30 @@
+# Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+config STM32MP1_LOADER
+	bool "STM32MP1 first-stage loader"
+	depends on SOC_SERIES_STM32MP13X
+	default y
+	help
+	  Build samples/boards/st/stm32mp1_loader for the sysram variant of the
+	  board next to an application that runs from DDR. The Boot ROM runs
+	  the loader, which initializes the DDR and starts the application
+	  from the SD card or over USB DFU. west flash sends the loader to the
+	  Boot ROM and then the application to the loader.
+
+if STM32MP1_LOADER
+
+config STM32MP1_LOADER_SD
+	bool "Load the application from the SD card"
+	default y
+
+config STM32MP1_LOADER_PARTITION
+	string "GPT partition name of the application"
+	default "zephyr"
+	depends on STM32MP1_LOADER_SD
+
+config STM32MP1_LOADER_USB
+	bool "Load the application over USB DFU"
+	default y
+
+endif # STM32MP1_LOADER
