@@ -295,6 +295,13 @@ Other notable changes
   * :kconfig:option:`CONFIG_BT_PRIVACY` can now be enabled in Broadcaster- and Observer-only builds,
     without :kconfig:option:`CONFIG_BT_SMP`.
 
+* Boards
+
+  * :zephyr:board:`stm32mp135f_dk` boots without ST firmware. Sysbuild adds the
+    :zephyr:code-sample:`stm32mp1_loader` sample to an image that runs from DDR: the Boot ROM runs
+    the loader from SYSRAM, which initializes the DDR and loads the image from the microSD card or
+    over USB DFU. ``west flash`` downloads both over USB.
+
 * Hardware information
 
   * NXP RW61x hwinfo reports PM4 wakeup resets as :c:macro:`RESET_LOW_POWER_WAKE`.
