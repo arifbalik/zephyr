@@ -31,6 +31,9 @@ endif()
 
 board_runner_args(openocd "--config=${BOARD_DIR}/support/openocd.cfg")
 
+# A reset would lose the DDR configuration, so the configuration has none
+board_runner_args(openocd "--cmd-reset-halt=halt")
+
 # west debug loads the image over the one that runs, with the DDR that the boot
 # stage before Zephyr initialized: turn off the MMU and the caches first, then
 # start from the entry point in SVC mode with interrupts masked.
