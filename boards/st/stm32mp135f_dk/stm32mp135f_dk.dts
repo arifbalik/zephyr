@@ -503,3 +503,12 @@ csi_interface: &dcmipp {
 		reset-gpios = <&mcp23017 10 GPIO_ACTIVE_LOW>;
 	};
 };
+
+&usbphyc {
+	status = "okay";
+};
+
+/* USB Type-C connector, device mode only */
+zephyr_udc0: &usbotg_hs {
+	status = "okay";
+};
