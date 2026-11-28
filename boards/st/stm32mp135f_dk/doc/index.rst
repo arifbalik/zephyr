@@ -163,6 +163,44 @@ Boot ROM and the boot loaders expect. To run the image:
 which the Boot ROM runs the image. Nothing is written to non-volatile memory: after a reset the
 board is back in the Boot ROM.
 
+Flashing DDR images over USB
+============================
+
+An image built for ``stm32mp135f_dk`` runs from DDR, which the Boot ROM does not initialize. Built
+with sysbuild, it comes with the :zephyr:code-sample:`stm32mp1_loader` sample for the ``sysram``
+variant as a second image:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/hello_world
+   :board: stm32mp135f_dk
+   :west-args: --sysbuild
+   :goals: build flash
+
+With the boot switches on USB boot (SW1 to 000), ``west flash`` sends the loader to the Boot ROM,
+then the application to the USB DFU device ``2fe3:ffff`` of the loader, which starts it from DDR.
+On Linux, the user needs access to both DFU devices, for instance through a udev rule.
+``SB_CONFIG_STM32MP1_LOADER=n`` builds the application alone.
+
+Booting from the microSD card
+=============================
+
+With the boot switches on SD card boot (SW1 to 101), the Boot ROM loads the loader from the GPT
+partition ``fsbl1`` of the card (``fsbl2`` holds a copy), and the loader the application from the
+partition ``zephyr``. Both partitions hold the ``zephyr.stm32`` files of the sysbuild build, for
+instance:
+
+.. code-block:: console
+
+   truncate -s 64M sdcard.img
+   sgdisk -o -a 1 -n 1:128:+256K -c 1:fsbl1 -n 2:0:+256K -c 2:fsbl2 \
+          -n 3:0:+32M -c 3:zephyr sdcard.img
+   dd if=build/stm32mp1_loader/zephyr/zephyr.stm32 of=sdcard.img seek=128 conv=notrunc
+   dd if=build/stm32mp1_loader/zephyr/zephyr.stm32 of=sdcard.img seek=640 conv=notrunc
+   dd if=build/hello_world/zephyr/zephyr.stm32 of=sdcard.img seek=1152 conv=notrunc
+
+The card can be written in the board: built with sysbuild and flashed as above, the
+:zephyr:code-sample:`usb-mass` sample presents the card to the host as a USB disk.
+
 Debugging
 =========
 
