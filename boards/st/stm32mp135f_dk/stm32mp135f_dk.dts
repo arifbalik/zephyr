@@ -137,7 +137,7 @@
 };
 
 &pll4 {
-	clocks = <&clk_hsi>;
+	clocks = <&clk_hse>;
 	div-m = <2>;
 	mul-n = <50>;
 	div-p = <12>;
