@@ -55,3 +55,50 @@ config MEMC_STM32_OSPI_PSRAM
 	select PINCTRL
 	help
 	  Enable STM32 OSPI PSRAM Controller driver.
+
+config MEMC_STM32MP13_DDR
+	bool "STM32MP13 DDR controller"
+	default y
+	depends on DT_HAS_ST_STM32MP13_DDR_ENABLED
+	select USE_STM32_HAL_DDR
+	help
+	  Initialize, train and test the DDR of the STM32MP13 with the STM32Cube
+	  HAL DDR driver, for an image that does not run from DDR.
+
+if MEMC_STM32MP13_DDR
+
+choice MEMC_STM32MP13_DDR_SETTINGS
+	prompt "DDR settings"
+	default MEMC_STM32MP13_DDR_DDR3_4GB
+	help
+	  Settings of the STM32Cube HAL DDR driver for the memory part.
+
+config MEMC_STM32MP13_DDR_DDR3_4GB
+	bool "DDR3-1066 bin F, 1x4Gb, 533 MHz"
+
+config MEMC_STM32MP13_DDR_DDR3_8GB
+	bool "DDR3-1066 bin F, 2x4Gb, 533 MHz"
+
+config MEMC_STM32MP13_DDR_LPDDR2_4GB
+	bool "LPDDR2, 4Gb, 533 MHz"
+
+config MEMC_STM32MP13_DDR_LPDDR3_4GB
+	bool "LPDDR3, 4Gb, 533 MHz"
+
+endchoice
+
+config MEMC_STM32MP13_DDR_HAL_TYPE
+	string
+	default "DDR_TYPE_DDR3_4Gb" if MEMC_STM32MP13_DDR_DDR3_4GB
+	default "DDR_TYPE_DDR3_8Gb" if MEMC_STM32MP13_DDR_DDR3_8GB
+	default "DDR_TYPE_LPDDR2_4Gb" if MEMC_STM32MP13_DDR_LPDDR2_4GB
+	default "DDR_TYPE_LPDDR3_4Gb" if MEMC_STM32MP13_DDR_LPDDR3_4GB
+
+config MEMC_STM32MP13_DDR_INIT_PRIORITY
+	int "STM32MP13 DDR controller init priority"
+	default 80
+	help
+	  POST_KERNEL init priority of the DDR controller driver. It must be
+	  higher than the init priority of the regulators that supply the DDR.
+
+endif # MEMC_STM32MP13_DDR
