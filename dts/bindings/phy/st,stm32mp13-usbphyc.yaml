@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+title: STM32MP13 USB HS PHY controller (USBPHYC)
+
+description: |
+  USB High-Speed PHY control interface as found in STM32MP13 series.
+  This control interface is located in a dedicated MMIO region.
+  The PHY PLL is programmed from the rate of its input clock, which
+  must be between 19.2 and 38.4 MHz.
+
+  NOTE: this compatible must NOT be used alongside "st,stm32-usbphyc"
+        as it indicates a completely separate programming model.
+
+compatible: "st,stm32mp13-usbphyc"
+
+include: "st,stm32-usbphyc.yaml"
+
+properties:
+  reg:
+    required: true
+
+examples:
+  - |
+    usbphyc: usbphyc@5a006000 {
+      compatible = "st,stm32mp13-usbphyc";
+      reg = <0x5a006000 0x1000>;
+      clocks = <&rcc STM32_CLOCK(APB4, 16)>,
+               <&rcc STM32_SRC_HSE USBPHY_SEL(0)>;
+      clock-names = "gate", "mux";
+      #phy-cells = <0>;
+    };
