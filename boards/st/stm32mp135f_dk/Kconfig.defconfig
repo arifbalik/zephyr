@@ -12,6 +12,15 @@ config GPIO_MCP230XX_INIT_PRIORITY
 
 endif # GPIO_MCP230XX
 
+if REGULATOR_STPMIC1
+
+# The PMIC turns on the camera supplies, which the boot stage before Zephyr
+# may leave off: start it between the I2C buses and the video drivers
+config REGULATOR_STPMIC1_INIT_PRIORITY
+	default 55
+
+endif # REGULATOR_STPMIC1
+
 configdefault ETH_DRIVER
 	default y
 
