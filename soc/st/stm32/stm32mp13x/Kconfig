@@ -13,6 +13,7 @@ config SOC_SERIES_STM32MP13X
 	# Software options
 	select KERNEL_DIRECT_MAP if MMU
 	select SOC_EARLY_INIT_HOOK
+	select SOC_EARLY_RESET_HOOK
 	select SYS_CLOCK_EXISTS
 	select XIP
 	# STM32-specific options

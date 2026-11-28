@@ -51,6 +51,39 @@ static void ddr_firewall_open(void)
 	}
 }
 
+/*
+ * The Boot ROM starts an image with r0 pointing to its boot context, in SYSRAM
+ * or in SRAM1 to SRAM3, which the image may overwrite. The 16-bit selected
+ * boot interface comes first in the boot context of every STM32MP1 Boot ROM.
+ */
+#define ROM_CTX_AREA_START 0x2FFE0000U
+#define ROM_CTX_AREA_SIZE  0x28000U
+
+static __noinit __used uint16_t boot_interface;
+
+__attribute__((naked)) void soc_early_reset_hook(void)
+{
+	/* No stack yet: r0 to r3 only */
+	__asm__ volatile("mov r2, #0\n"
+			 "ldr r1, =" STRINGIFY(ROM_CTX_AREA_START) "\n"
+			 "sub r1, r0, r1\n"
+			 "ldr r3, =" STRINGIFY(ROM_CTX_AREA_SIZE) "\n"
+			 "cmp r1, r3\n"
+			 "bhs 1f\n"
+			 "tst r0, #3\n"
+			 "bne 1f\n"
+			 "ldrh r2, [r0]\n"
+			 "1:\n"
+			 "ldr r1, =boot_interface\n"
+			 "strh r2, [r1]\n"
+			 "bx lr\n");
+}
+
+uint16_t stm32mp1_boot_interface(void)
+{
+	return boot_interface;
+}
+
 void relocate_vector_table(void)
 {
 	write_sctlr(read_sctlr() & ~HIVECS);
