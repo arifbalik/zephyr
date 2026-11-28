@@ -273,6 +273,12 @@
 	};
 };
 
+/* DDR3L, 1x4Gb; enabled only by an image that runs before the DDR is up */
+&ddr {
+	vdd-supply = <&vdd_ddr>;
+	vref-supply = <&vref_ddr>;
+};
+
 csi_i2c: &i2c5 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c5_scl_pd1 &i2c5_sda_ph6>;
