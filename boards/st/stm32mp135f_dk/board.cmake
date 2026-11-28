@@ -29,6 +29,14 @@ if(CONFIG_BUILD_WITH_TFA)
   include(${ZEPHYR_BASE}/boards/common/stm32cubeprogrammer.board.cmake)
 endif()
 
-include(${ZEPHYR_BASE}/boards/common/openocd-stm32.board.cmake)
-
 board_runner_args(openocd "--config=${BOARD_DIR}/support/openocd.cfg")
+
+# west debug loads the image over the one that runs, with the DDR that the boot
+# stage before Zephyr initialized: turn off the MMU and the caches first, then
+# start from the entry point in SVC mode with interrupts masked.
+board_runner_args(openocd "--no-load"
+                  "--gdb-pre-debug=monitor stm32mp13x_restart_prepare"
+                  "--gdb-pre-debug=load" "--gdb-pre-debug=set $cpsr = 0x1d3"
+)
+
+include(${ZEPHYR_BASE}/boards/common/openocd-stm32.board.cmake)

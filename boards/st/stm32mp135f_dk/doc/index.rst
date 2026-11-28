@@ -187,6 +187,12 @@ You can debug an application using OpenOCD and GDB.
 
       west attach
 
+``west debug`` needs the DDR that the boot stage before Zephyr initialized: run the image first,
+from the SD card or with ``west flash`` and TF-A. It then halts the image, turns off the MMU and
+the caches, loads the image again and stops at its entry point. Halting Zephyr, which runs in
+secure state, needs the secure debug that :kconfig:option:`CONFIG_STM32MP13X_SECURE_DEBUG` turns
+on at boot.
+
 .. note::
   The ``run`` command of GDB isn't supported at the moment for this board.
 
