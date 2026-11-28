@@ -1,0 +1,19 @@
+sample:
+  name: STM32MP1 first-stage loader
+tests:
+  sample.boards.stm32.stm32mp1_loader:
+    build_only: true
+    platform_allow:
+      - stm32mp135f_dk/stm32mp135fxx/sysram
+    integration_platforms:
+      - stm32mp135f_dk/stm32mp135fxx/sysram
+    tags:
+      - board
+      - usb
+  sample.boards.stm32.stm32mp1_loader.sd_only:
+    build_only: true
+    platform_allow:
+      - stm32mp135f_dk/stm32mp135fxx/sysram
+    extra_configs:
+      - CONFIG_STM32MP1_LOADER_USB=n
+    tags: board
