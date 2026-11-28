@@ -23,6 +23,12 @@
 
 #define GICC_CTLR_FIQEN BIT(3)
 
+/* TZC-400 region 0 covers the whole DDR; the SoC has one filter */
+#define TZC_FILTER0          BIT(0)
+#define TZC_GATE_OPEN_STAT0  BIT(16)
+#define TZC_REGION_S_RDWR    (BIT(31) | BIT(30))
+#define TZC_REGION_NSAID_ALL 0xFFFFFFFFU
+
 static void gic_secure_group_init(void)
 {
 	/* GIC driver only sets the SPIs to group 0, assign also SGIs and PPIs to group 0 */
@@ -30,6 +36,19 @@ static void gic_secure_group_init(void)
 
 	/* Group 0 is signaled as FIQ when FIQEn is set, Zephyr only handles IRQ */
 	sys_write32(sys_read32(GICC_CTLR) & ~GICC_CTLR_FIQEN, GICC_CTLR);
+}
+
+/* Let every bus master, secure or not, access the DDR */
+static void ddr_firewall_open(void)
+{
+	LL_APB5_GRP1_EnableClock(LL_APB5_GRP1_PERIPH_TZC);
+
+	TZC->GATE_KEEPER = 0U;
+	TZC->REG_ID_ACCESSO = TZC_REGION_NSAID_ALL;
+	TZC->REG_ATTRIBUTESO = TZC_REGION_S_RDWR | TZC_FILTER0;
+	TZC->GATE_KEEPER = TZC_FILTER0;
+	while ((TZC->GATE_KEEPER & TZC_GATE_OPEN_STAT0) == 0U) {
+	}
 }
 
 void relocate_vector_table(void)
@@ -63,6 +82,10 @@ void soc_early_init_hook(void)
 	 */
 	gic_secure_group_init();
 
+	/* An image that brings up the DDR also opens the DDR firewall for it */
+	if (DT_HAS_COMPAT_STATUS_OKAY(st_stm32mp13_ddr)) {
+		ddr_firewall_open();
+	}
 }
 
 static const struct arm_mmu_region mmu_regions[] = {
@@ -94,7 +117,18 @@ static const struct arm_mmu_region mmu_regions[] = {
 
 	MMU_REGION_FLAT_ENTRY("vectors", VECTOR_ADDRESS, 0x1000, MPERM_R | MPERM_X | MT_NORMAL),
 
+#if DT_HAS_COMPAT_STATUS_OKAY(st_stm32mp13_ddr)
+	/*
+	 * The image brings up the DDR and runs from elsewhere. The DDR tests of
+	 * the HAL write up to 0xE0000000: map the whole 1 GiB DDR window, as
+	 * TF-A does for them, normal and not cacheable, in 1 MiB sections. It
+	 * takes the place of the DAPBUS range.
+	 */
+	MMU_REGION_FLAT_ENTRY("DDR", 0xC0000000, 0x40000000,
+			      MPERM_R | MPERM_W | MT_NORMAL | MATTR_MAY_MAP_L1_SECTION),
+#else
 	MMU_REGION_FLAT_ENTRY("DAPBUS", 0xE0080000, 0x5D000, MPERM_R | MPERM_W | MT_DEVICE),
+#endif
 };
 
 const struct arm_mmu_config mmu_config = {
