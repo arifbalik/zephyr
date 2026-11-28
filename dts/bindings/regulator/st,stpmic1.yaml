@@ -27,6 +27,7 @@ child-binding:
         - regulator-max-microvolt
         - regulator-init-microvolt
         - regulator-active-discharge
+        - startup-delay-us
 
 examples:
   - |
