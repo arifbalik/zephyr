@@ -1,0 +1,39 @@
+# Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+menu "STM32MP1 loader"
+
+config STM32MP1_LOADER_SD
+	bool "Load the image from the SD card"
+	default y
+	select DISK_ACCESS
+	help
+	  When the boot pins select a boot from the SD card, read the image from
+	  the GPT partition named STM32MP1_LOADER_PARTITION.
+
+config STM32MP1_LOADER_PARTITION
+	string "GPT partition name of the image"
+	default "zephyr"
+	depends on STM32MP1_LOADER_SD
+
+config STM32MP1_LOADER_USB
+	bool "Load the image over USB DFU"
+	default y
+	select USB_DEVICE_STACK_NEXT
+	select USBD_DFU
+	help
+	  When the boot pins select the serial boot, or no image was found on
+	  the SD card, present a USB DFU device and start the image downloaded
+	  to it.
+
+config STM32MP1_LOADER_USB_PID
+	hex "USB product ID of the DFU device"
+	default 0xffff
+	depends on STM32MP1_LOADER_USB
+	help
+	  The vendor ID is 0x2fe3, which the Zephyr Project provides for
+	  samples only. A product needs its own vendor and product IDs.
+
+endmenu
+
+source "Kconfig.zephyr"
