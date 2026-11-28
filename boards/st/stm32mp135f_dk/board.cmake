@@ -13,6 +13,10 @@ if(CONFIG_BUILD_WITH_TFA)
     "fiptool"
   )
 
+  # TF-A links through gcc with -Wl,-dT by default. The Zephyr SDK gcc then adds
+  # -Tpicolibc.ld, which replaces the TF-A linker script: link with ld instead.
+  list(APPEND TFA_EXTRA_ARGS "LD=${CROSS_COMPILE}ld.bfd")
+
   # Serial boot (SW1 to 000) over USB: the Boot ROM takes BL2 in partition 0x01
   # and starts it, then BL2 takes the FIP in partition 0x03 and boots it on a
   # DFU detach request.
