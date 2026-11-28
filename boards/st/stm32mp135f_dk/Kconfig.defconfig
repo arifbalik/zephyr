@@ -3,6 +3,10 @@
 # Copyright (c) 2025 STMicroelectronics
 # SPDX-License-Identifier: Apache-2.0
 
+# Thumb-2 C code is about a fifth smaller than A32 and fits more in SYSRAM
+config BOARD_STM32MP135F_DK
+	select ISA_THUMB2 if BOARD_STM32MP135F_DK_STM32MP135FXX_SYSRAM
+
 if BOARD_STM32MP135F_DK
 
 if GPIO_MCP230XX
@@ -31,5 +35,20 @@ configdefault ZVFS_POLL_MAX
 # SDMMC1 runs from the 64 MHz HSI, not from a 48 MHz clock
 configdefault SDMMC_STM32_CLOCK_CHECK
 	default n
+
+if BOARD_STM32MP135F_DK_STM32MP135FXX_SYSRAM
+
+# The image takes two L2 tables; the SoC maps its buses in sections
+configdefault ARM_MMU_NUM_L2_TABLES
+	default 4
+
+configdefault COMMON_LIBC_MALLOC_ARENA_SIZE
+	default 0
+
+# Nothing else initializes the DDR for an image that the Boot ROM runs
+configdefault MEMC
+	default y
+
+endif # BOARD_STM32MP135F_DK_STM32MP135FXX_SYSRAM
 
 endif # BOARD_STM32MP135F_DK

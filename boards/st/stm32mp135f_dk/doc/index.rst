@@ -121,13 +121,9 @@ One method to perform this is to flash the Zephyr executable, along with the DDR
 Signature and flashing
 ======================
 
-After building the Zephyr project, you need to sign your binary file using the Stm32ImageAddHeader.py with the following command:
-
-.. code-block:: console
-
-   python3 ${Path_to_STM32CubeMP13}/Utilities/ImageHeader/Python3/Stm32ImageAddHeader.py ${Path_to_build_dir}/zephyr/zephyr.bin ${STM32CubeMP13}/Projects/STM32MP135C-DK/External_Loader/Prebuild_Binaries/SD_Ext_Loader/zephyr_Signed.bin -bt 10 -la C0000000 -ep C0000000
-
-Here -bt specifies the boot type, -la specifies the load address and -ep the entry point for your executable (same as the load address in this case).
+The build writes ``zephyr/zephyr.stm32``, the binary behind the STM32 image header, with the load
+address and entry point of the image. Copy it as ``zephyr_Signed.bin`` to
+``${Path_to_STM32CubeMP13}/Projects/STM32MP135C-DK/External_Loader/Prebuild_Binaries/SD_Ext_Loader/``.
 
 Then, copy :zephyr_file:`boards/st/stm32mp135f_dk/support/Zephyr.tsv` to ``${Path_to_STM32CubeMP13}/Projects/STM32MP135C-DK/External_Loader/Prebuild_Binaries/SD_Ext_Loader/``.
 
@@ -140,6 +136,32 @@ Finally using the Cube Programmer select the Zephyr.tsv and flash the SD card wi
 .. note::
   You can refer to this example to flash an example to the SD card:
   `How to install STM32Cube software package on microSD card`_
+
+Running from SYSRAM
+===================
+
+The ``stm32mp135f_dk/stm32mp135fxx/sysram`` board target links the image for the 128 KiB SYSRAM,
+where the Boot ROM runs it without a first stage boot loader: code and read-only data in the first
+92 KiB, RAM in the last 36 KiB and in the 32 KiB AHB SRAM that follows it. C code is compiled to
+Thumb-2 to save space, the CPU runs from PLL1 at 650 MHz and the image initializes the DDR.
+Ethernet is disabled, its DMA buffers being in SYSRAM.
+
+Every build also writes ``zephyr/zephyr.stm32``: the binary behind the STM32 image header that the
+Boot ROM and the boot loaders expect. To run the image:
+
+- Set the boot switches to USB boot (SW1 to 000) and connect the USB Type-C DRP connector (not the
+  power input) to the host.
+- Reset the board: the Boot ROM shows up as the USB DFU device ``0483:df11``.
+- Build and flash the image:
+
+  .. zephyr-app-commands::
+     :zephyr-app: samples/hello_world
+     :board: stm32mp135f_dk/stm32mp135fxx/sysram
+     :goals: build flash
+
+``west flash`` downloads ``zephyr.stm32`` with `dfu-util`_ and sends a DFU detach request, on
+which the Boot ROM runs the image. Nothing is written to non-volatile memory: after a reset the
+board is back in the Boot ROM.
 
 Debugging
 =========
@@ -201,6 +223,9 @@ References
 
 .. _STM32CubeMP13 package:
    https://github.com/STMicroelectronics/STM32CubeMP13
+
+.. _dfu-util:
+   https://dfu-util.sourceforge.net/
 
 .. _STM32MP135F_DK Hardware Description:
    https://wiki.stmicroelectronics.cn/stm32mpu/wiki/STM32MP135x-DK_-_hardware_description
