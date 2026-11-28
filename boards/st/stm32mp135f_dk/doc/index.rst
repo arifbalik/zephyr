@@ -78,6 +78,7 @@ Default Zephyr Peripheral Mapping:
 ----------------------------------
 
 - USART_4 TX/RX : PD6/PD8 (UART console)
+- USB OTG HS : USB Type-C connector (device mode)
 
 - USER_BUTTON : PA13
 - LED_3 : PA14

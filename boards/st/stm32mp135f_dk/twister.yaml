@@ -13,6 +13,7 @@ supported:
   - netif:eth
   - ptp_clock
   - sdhc
+  - usbd
 ram: 262144
 flash: 262144
 vendor: st
