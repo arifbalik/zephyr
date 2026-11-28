@@ -1,0 +1,92 @@
+# Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  STM32MP13 RCC (Reset and Clock controller).
+
+  The "clocks" property selects the MPU clock (mpuss_ck) source: &pll
+  (pll1_p_ck), &clk_hse or &clk_hsi; "clock-frequency" is the MPU clock
+  frequency. The AXI and MLAHB sub-system sources and the bus dividers are
+  optional: a mux or divider without a property is left as an earlier boot
+  stage set it. Here is the configuration of ST's first-stage boot loader:
+
+  &rcc {
+    clocks = <&pll>;
+    clock-frequency = <DT_FREQ_M(650)>;
+    axi-clock-source = <&pll2>;
+    axi-prescaler = <1>;
+    mlahb-clock-source = <&pll3>;
+    mlahb-prescaler = <1>;
+    apb1-prescaler = <2>;
+    apb2-prescaler = <2>;
+    apb3-prescaler = <2>;
+    apb4-prescaler = <2>;
+    apb5-prescaler = <4>;
+    apb6-prescaler = <2>;
+  };
+
+  Refer to st,stm32-rcc for information about peripheral gate and domain clock
+  configuration.
+
+compatible: "st,stm32mp13-rcc"
+
+include:
+  - name: st,stm32-rcc.yaml
+    property-blocklist:
+      - ahb-prescaler
+      - apb1-prescaler
+      - apb2-prescaler
+      - undershoot-prevention
+
+properties:
+  axi-clock-source:
+    type: phandle
+    description: |
+      AXI sub-system clock (axiss_ck) source: &clk_hsi, &clk_hse or &pll2
+      (pll2_p_ck).
+
+  axi-prescaler:
+    type: int
+    description: AXI clock (aclk) divider, from axiss_ck
+    enum: [1, 2, 3, 4]
+
+  mlahb-clock-source:
+    type: phandle
+    description: |
+      MLAHB sub-system clock (mlahbss_ck) source: &clk_hsi, &clk_hse or &pll3
+      (pll3_p_ck).
+
+  mlahb-prescaler:
+    type: int
+    description: MLAHB clock (mlhclk) divider, from mlahbss_ck
+    enum: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
+
+  apb1-prescaler:
+    type: int
+    description: APB1 clock divider, from mlhclk
+    enum: [1, 2, 4, 8, 16]
+
+  apb2-prescaler:
+    type: int
+    description: APB2 clock divider, from mlhclk
+    enum: [1, 2, 4, 8, 16]
+
+  apb3-prescaler:
+    type: int
+    description: APB3 clock divider, from mlhclk
+    enum: [1, 2, 4, 8, 16]
+
+  apb4-prescaler:
+    type: int
+    description: APB4 clock divider, from aclk
+    enum: [1, 2, 4, 8, 16]
+
+  apb5-prescaler:
+    type: int
+    description: APB5 clock divider, from aclk
+    enum: [1, 2, 4, 8, 16]
+
+  apb6-prescaler:
+    type: int
+    description: APB6 clock divider, from mlhclk
+    enum: [1, 2, 4, 8, 16]

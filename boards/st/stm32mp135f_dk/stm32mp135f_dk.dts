@@ -150,9 +150,6 @@
 &rcc {
 	clock-frequency = <DT_FREQ_M(1000)>;
 	clocks = <&pll>;
-	ahb-prescaler = <1>;
-	apb1-prescaler = <1>;
-	apb2-prescaler = <1>;
 };
 
 &sysram {
