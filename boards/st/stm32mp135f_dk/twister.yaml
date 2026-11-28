@@ -17,3 +17,12 @@ supported:
 ram: 262144
 flash: 262144
 vendor: st
+variants:
+  stm32mp135f_dk/stm32mp135fxx/sysram:
+    ram: 68
+    flash: 60
+    supported:
+      - dma
+      - gpio
+      - uart
+      - spi

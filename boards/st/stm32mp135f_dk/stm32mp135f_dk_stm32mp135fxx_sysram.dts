@@ -1,0 +1,59 @@
+/*
+ * Copyright The Zephyr Project Contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * Image run by the Boot ROM from SYSRAM, with the DDR not set up: code and
+ * read-only data in the first 92 KiB of SYSRAM, RAM in the last 36 KiB of
+ * SYSRAM and the 32 KiB AHB SRAM that follows it. The image initializes the
+ * DDR.
+ */
+
+/dts-v1/;
+
+#include "stm32mp135f_dk-common.dtsi"
+
+/delete-node/ &sysram;
+
+/ {
+	compatible = "st,stm32mp135f-dk";
+	model = "STMicroelectronics STM32MP135-DK board";
+
+	chosen {
+		zephyr,flash = &sysram_code;
+		zephyr,sram = &image_ram;
+	};
+
+	soc {
+		sysram_code: memory@2ffe0000 {
+			compatible = "mmio-sram";
+			reg = <0x2ffe0000 DT_SIZE_K(92)>;
+		};
+
+		/* SYSRAM up to 0x30000000, then SRAM1, SRAM2 and SRAM3 */
+		image_ram: memory@2fff7000 {
+			compatible = "mmio-sram";
+			reg = <0x2fff7000 DT_SIZE_K(68)>;
+		};
+	};
+};
+
+/* 650 MHz, the CPU frequency for the VDDCPU level the Boot ROM leaves */
+&pll1 {
+	div-m = <3>;
+	mul-n = <81>;
+	div-p = <1>;
+	div-q = <2>;
+	div-r = <2>;
+	fracn = <2048>;
+};
+
+&rcc {
+	clock-frequency = <DT_FREQ_M(650)>;
+};
+
+&ddr {
+	status = "okay";
+};
