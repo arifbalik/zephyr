@@ -12,6 +12,7 @@ supported:
   - spi
   - netif:eth
   - ptp_clock
+  - sdhc
 ram: 262144
 flash: 262144
 vendor: st
