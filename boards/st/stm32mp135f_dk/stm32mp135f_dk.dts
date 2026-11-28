@@ -136,6 +136,17 @@
 	status = "okay";
 };
 
+&pll3 {
+	clocks = <&clk_hse>;
+	div-m = <2>;
+	mul-n = <34>;
+	div-p = <2>;
+	div-q = <17>;
+	div-r = <2>;
+	fracn = <6660>;
+	status = "okay";
+};
+
 &pll4 {
 	clocks = <&clk_hse>;
 	div-m = <2>;
@@ -150,6 +161,16 @@
 &rcc {
 	clock-frequency = <DT_FREQ_M(1000)>;
 	clocks = <&pll>;
+	apb1-prescaler = <2>;
+	apb2-prescaler = <2>;
+	apb3-prescaler = <2>;
+	apb4-prescaler = <2>;
+	apb5-prescaler = <4>;
+	apb6-prescaler = <2>;
+	axi-clock-source = <&pll2>;
+	axi-prescaler = <1>;
+	mlahb-clock-source = <&pll3>;
+	mlahb-prescaler = <1>;
 };
 
 &sysram {
