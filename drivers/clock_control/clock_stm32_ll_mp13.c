@@ -350,81 +350,257 @@ static void set_up_fixed_clock_sources(void)
 	}
 }
 
+#define RCC_NODE DT_NODELABEL(rcc)
+
+/*
+ * The ready flag of the PLL reference, MPU, AXI and MLAHB source selections
+ * and of the bus dividers is bit 31 of their register.
+ */
+#define RCC_SEL_DIV_RDY BIT(31)
+
+/* Bus source or divider value meaning "leave as found" */
+#define RCC_KEEP UINT32_MAX
+
+/* Reference clock selection value of a clock node: HSI 0, HSE 1 for each PLL */
+#define RCC_REF_SEL(node) (DT_SAME_NODE(node, DT_NODELABEL(clk_hse)) ? 1U : 0U)
+
+/* Bus source selection: HSI 0, HSE 1 for each mux, pll_sel for its PLL */
+#define RCC_BUS_SEL(prop, pll_node, pll_sel)						\
+	COND_CODE_1(DT_NODE_HAS_PROP(RCC_NODE, prop),					\
+		    ((DT_SAME_NODE(DT_PHANDLE(RCC_NODE, prop), pll_node) ? (pll_sel) :	\
+		      RCC_REF_SEL(DT_PHANDLE(RCC_NODE, prop)))),			\
+		    (RCC_KEEP))
+
+/* AXIDIV holds the divider minus one, the other bus dividers its logarithm */
+#define RCC_DIV_AXI									\
+	COND_CODE_1(DT_NODE_HAS_PROP(RCC_NODE, axi_prescaler),				\
+		    (DT_PROP(RCC_NODE, axi_prescaler) - 1U), (RCC_KEEP))
+
+#define RCC_DIV_LOG2(prop)								\
+	COND_CODE_1(DT_NODE_HAS_PROP(RCC_NODE, prop), (LOG2(DT_PROP(RCC_NODE, prop))),	\
+		    (RCC_KEEP))
+
+#if STM32_SYSCLK_SRC_PLL
+#define MPU_SEL LL_RCC_MPU_CLKSOURCE_PLL1
+#elif STM32_SYSCLK_SRC_HSE
+#define MPU_SEL LL_RCC_MPU_CLKSOURCE_HSE
+#elif STM32_SYSCLK_SRC_HSI
+#define MPU_SEL LL_RCC_MPU_CLKSOURCE_HSI
+#else
+#define MPU_SEL RCC_KEEP
+#endif
+
+#define AXI_SEL   RCC_BUS_SEL(axi_clock_source, DT_NODELABEL(pll2), LL_RCC_AXISS_CLKSOURCE_PLL2)
+#define MLAHB_SEL RCC_BUS_SEL(mlahb_clock_source, DT_NODELABEL(pll3), LL_RCC_MLAHBS_CLKSOURCE_PLL3)
+
+/* Bus source used while the PLL feeding a bus is reprogrammed */
+#define SAFE_SEL (IS_ENABLED(STM32_HSI_ENABLED) ? 0U : 1U)
+
+BUILD_ASSERT(IS_ENABLED(STM32_HSI_ENABLED) || IS_ENABLED(STM32_HSE_ENABLED),
+	     "STM32MP13 clock setup requires HSI or HSE");
+BUILD_ASSERT(MPU_SEL != LL_RCC_MPU_CLKSOURCE_PLL1 || IS_ENABLED(STM32_PLL_P_ENABLED),
+	     "MPU clock source PLL1 requires PLL1 div-p");
+BUILD_ASSERT(AXI_SEL != LL_RCC_AXISS_CLKSOURCE_PLL2 || IS_ENABLED(STM32_PLL2_P_ENABLED),
+	     "AXI clock source PLL2 requires PLL2 div-p");
+BUILD_ASSERT(MLAHB_SEL != LL_RCC_MLAHBS_CLKSOURCE_PLL3 || IS_ENABLED(STM32_PLL3_P_ENABLED),
+	     "MLAHB clock source PLL3 requires PLL3 div-p");
+
+/* PLL1 to PLL4 share this register layout, starting at PLLxCR */
+struct pll_regs {
+	volatile uint32_t cr;
+	volatile uint32_t cfgr1;
+	volatile uint32_t cfgr2;
+	volatile uint32_t fracr;
+};
+
+struct pll_config {
+	struct pll_regs *regs;
+	volatile uint32_t *ref_sel;
+	bool enabled;
+	uint32_t ref;
+	uint32_t cfgr1;
+	uint32_t cfgr2;
+	uint32_t fracr;
+	uint32_t outputs;
+};
+
+#define PLL_CFGR1_MASK (RCC_PLL1CFGR1_DIVN | RCC_PLL1CFGR1_DIVM1 | RCC_PLL3CFGR1_IFRGE)
+#define PLL_CFGR2_MASK (RCC_PLL1CFGR2_DIVP | RCC_PLL1CFGR2_DIVQ | RCC_PLL1CFGR2_DIVR)
+#define PLL_OUTPUTS    (RCC_PLL1CR_DIVPEN | RCC_PLL1CR_DIVQEN | RCC_PLL1CR_DIVREN)
+
+/* PLL3 and PLL4 input frequency range: 4 to 8 MHz, or 8 to 16 MHz */
+#define PLL_IFRGE(node)									\
+	((DT_PROP(DT_CLOCKS_CTLR(node), clock_frequency) / DT_PROP(node, div_m) >=	\
+	  MHZ(8)) ? RCC_PLL3CFGR1_IFRGE_0 : 0U)
+
+#define PLL_DIV(node, prop, pos) ((DT_PROP_OR(node, prop, 1) - 1U) << (pos))
+
+#define PLL_OUT(node, prop, en) (DT_NODE_HAS_PROP(node, prop) ? (en) : 0U)
+
+#define PLL_CONFIG_OKAY(node, ifrge)							\
+	.enabled = true,								\
+	.ref = RCC_REF_SEL(DT_CLOCKS_CTLR(node)),					\
+	.cfgr1 = PLL_DIV(node, mul_n, RCC_PLL1CFGR1_DIVN_Pos) |				\
+		 PLL_DIV(node, div_m, RCC_PLL1CFGR1_DIVM1_Pos) | (ifrge),		\
+	.cfgr2 = PLL_DIV(node, div_p, RCC_PLL1CFGR2_DIVP_Pos) |				\
+		 PLL_DIV(node, div_q, RCC_PLL1CFGR2_DIVQ_Pos) |				\
+		 PLL_DIV(node, div_r, RCC_PLL1CFGR2_DIVR_Pos),				\
+	.fracr = DT_PROP_OR(node, fracn, 0) << RCC_PLL1FRACR_FRACV_Pos,			\
+	.outputs = PLL_OUT(node, div_p, RCC_PLL1CR_DIVPEN) |				\
+		   PLL_OUT(node, div_q, RCC_PLL1CR_DIVQEN) |				\
+		   PLL_OUT(node, div_r, RCC_PLL1CR_DIVREN),
+
+#define PLL_CONFIG(n, sel_reg, ifrge)							\
+	{										\
+		.regs = (struct pll_regs *)&RCC->PLL##n##CR,				\
+		.ref_sel = &RCC->sel_reg,						\
+		COND_CODE_1(DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(pll##n)),		\
+			    (PLL_CONFIG_OKAY(DT_NODELABEL(pll##n), ifrge(DT_NODELABEL(pll##n)))), \
+			    ())								\
+	}
+
+#define PLL_NO_IFRGE(node) 0U
+
+BUILD_ASSERT(!IS_ENABLED(STM32_PLL_ENABLED) || !IS_ENABLED(STM32_PLL2_ENABLED) ||
+	     IS_ENABLED(STM32_PLL_SRC_HSE) == IS_ENABLED(STM32_PLL2_SRC_HSE),
+	     "PLL1 and PLL2 share their reference clock");
+
+static void set_sel_div(volatile uint32_t *reg, uint32_t mask, uint32_t val)
+{
+	if (val == RCC_KEEP) {
+		return;
+	}
+
+	stm32_reg_modify_bits(reg, mask, val);
+	while (stm32_reg_read_bits(reg, RCC_SEL_DIV_RDY) == 0U) {
+	}
+}
+
+static bool pll_is_on(const struct pll_config *pll)
+{
+	return stm32_reg_read_bits(&pll->regs->cr, RCC_PLL1CR_PLLON) != 0U;
+}
+
+static bool pll_matches(const struct pll_config *pll)
+{
+	struct pll_regs *regs = pll->regs;
+
+	return stm32_reg_read_bits(&regs->cr, RCC_PLL1CR_PLL1RDY) != 0U &&
+	       stm32_reg_read_bits(pll->ref_sel, RCC_RCK12SELR_PLL12SRC) == pll->ref &&
+	       stm32_reg_read_bits(&regs->cfgr1, PLL_CFGR1_MASK) == pll->cfgr1 &&
+	       stm32_reg_read_bits(&regs->cfgr2, PLL_CFGR2_MASK) == pll->cfgr2 &&
+	       stm32_reg_read_bits(&regs->fracr, RCC_PLL1FRACR_FRACV) == pll->fracr;
+}
+
+static void pll_off(const struct pll_config *pll)
+{
+	struct pll_regs *regs = pll->regs;
+
+	stm32_reg_clear_bits(&regs->cr, PLL_OUTPUTS);
+	stm32_reg_clear_bits(&regs->cr, RCC_PLL1CR_PLLON);
+	while (stm32_reg_read_bits(&regs->cr, RCC_PLL1CR_PLL1RDY) != 0U) {
+	}
+}
+
+static void pll_on(const struct pll_config *pll)
+{
+	struct pll_regs *regs = pll->regs;
+
+	set_sel_div(pll->ref_sel, RCC_RCK12SELR_PLL12SRC, pll->ref);
+	stm32_reg_modify_bits(&regs->cfgr1, PLL_CFGR1_MASK, pll->cfgr1);
+	stm32_reg_modify_bits(&regs->cfgr2, PLL_CFGR2_MASK, pll->cfgr2);
+
+	/* The fractional value is latched on the rising edge of FRACLE */
+	stm32_reg_clear_bits(&regs->fracr, RCC_PLL1FRACR_FRACLE);
+	stm32_reg_modify_bits(&regs->fracr, RCC_PLL1FRACR_FRACV, pll->fracr);
+	stm32_reg_set_bits(&regs->fracr, RCC_PLL1FRACR_FRACLE);
+
+	stm32_reg_clear_bits(&regs->cr, RCC_PLL1CR_SSCG_CTRL);
+	stm32_reg_set_bits(&regs->cr, RCC_PLL1CR_PLLON);
+	while (stm32_reg_read_bits(&regs->cr, RCC_PLL1CR_PLL1RDY) == 0U) {
+	}
+}
+
+/*
+ * Program the PLLs, bus sources and bus dividers described in devicetree.
+ * An earlier boot stage may already run the PLLs and buses: a PLL whose
+ * settings match is left running, so a bus or memory clocked from it is not
+ * disturbed. A bus is moved to HSI (HSE without HSI) while its PLL is
+ * reprogrammed and then switched to its devicetree source, or back to the
+ * source it had when devicetree does not name one.
+ */
 static int stm32_clock_control_init(const struct device *dev)
 {
+	static const struct pll_config plls[] = {
+		PLL_CONFIG(1, RCK12SELR, PLL_NO_IFRGE),
+		PLL_CONFIG(2, RCK12SELR, PLL_NO_IFRGE),
+		PLL_CONFIG(3, RCK3SELR, PLL_IFRGE),
+		PLL_CONFIG(4, RCK4SELR, PLL_IFRGE),
+	};
+	bool update[ARRAY_SIZE(plls)];
+	uint32_t mpu = LL_RCC_GetMPUClkSource();
+	uint32_t axi = LL_RCC_GetAXISSClkSource();
+	uint32_t mlahb = LL_RCC_GetMLAHBSClkSource();
+
 	ARG_UNUSED(dev);
 
 	set_up_fixed_clock_sources();
 
-#if STM32_SYSCLK_SRC_HSE
-
-	LL_RCC_SetMPUClkSource(LL_RCC_MPU_CLKSOURCE_HSE);
-	while (LL_RCC_GetMPUClkSource() != LL_RCC_MPU_CLKSOURCE_HSE) {
+	for (size_t i = 0; i < ARRAY_SIZE(plls); i++) {
+		update[i] = plls[i].enabled && !pll_matches(&plls[i]);
 	}
 
-#elif STM32_SYSCLK_SRC_HSI
+	/* PLL1 and PLL2 must both be off to change their shared reference */
+	for (size_t i = 0; i < 2; i++) {
+		if (update[i] &&
+		    stm32_reg_read_bits(&RCC->RCK12SELR, RCC_RCK12SELR_PLL12SRC) != plls[i].ref) {
+			const struct pll_config *other = &plls[1 - i];
 
-	LL_RCC_SetMPUClkSource(LL_RCC_MPU_CLKSOURCE_HSI);
-	while (LL_RCC_GetMPUClkSource() != LL_RCC_MPU_CLKSOURCE_HSI) {
+			if (!other->enabled && pll_is_on(other)) {
+				return -EBUSY;
+			}
+			update[1 - i] = other->enabled;
+		}
 	}
 
-#elif STM32_SYSCLK_SRC_PLL
-
-	BUILD_ASSERT(IS_ENABLED(STM32_HSE_ENABLED),
-		     "STM32MP13 PLL requires HSE to be enabled!");
-
-	/* The default system clock source is HSI, but the bootloader may have switched it. */
-	/* Switch back to HSE for clock setup as PLL1 configuration must not be modified */
-	/* while active.*/
-
-	LL_RCC_SetMPUClkSource(LL_RCC_MPU_CLKSOURCE_HSE);
-	while (stm32_reg_read_bits(&RCC->MPCKSELR, RCC_MPCKSELR_MPUSRCRDY) !=
-	       RCC_MPCKSELR_MPUSRCRDY) {
+	if (update[0] && (mpu == LL_RCC_MPU_CLKSOURCE_PLL1 || mpu == LL_RCC_MPU_CLKSOURCE_MPUDIV)) {
+		set_sel_div(&RCC->MPCKSELR, RCC_MPCKSELR_MPUSRC, SAFE_SEL);
+	}
+	if (update[1] && axi == LL_RCC_AXISS_CLKSOURCE_PLL2) {
+		set_sel_div(&RCC->ASSCKSELR, RCC_ASSCKSELR_AXISSRC, SAFE_SEL);
+	}
+	if (update[2] && mlahb == LL_RCC_MLAHBS_CLKSOURCE_PLL3) {
+		set_sel_div(&RCC->MSSCKSELR, RCC_MSSCKSELR_MLAHBSSRC, SAFE_SEL);
 	}
 
-	stm32_reg_clear_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVPEN);
-	while (stm32_reg_read_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVPEN) == RCC_PLL1CR_DIVPEN) {
-	};
-
-	stm32_reg_clear_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVQEN);
-	while (stm32_reg_read_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVQEN) == RCC_PLL1CR_DIVQEN) {
-	};
-
-	stm32_reg_clear_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVREN);
-	while (stm32_reg_read_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVREN) == RCC_PLL1CR_DIVREN) {
-	};
-
-	uint32_t pll1_n = DT_PROP(DT_NODELABEL(pll1), mul_n);
-	uint32_t pll1_m = DT_PROP(DT_NODELABEL(pll1), div_m);
-	uint32_t pll1_p = DT_PROP(DT_NODELABEL(pll1), div_p);
-	uint32_t pll1_fracn = DT_PROP(DT_NODELABEL(pll1), fracn);
-
-	LL_RCC_PLL1_SetN(pll1_n);
-	while (LL_RCC_PLL1_GetN() != pll1_n) {
-	}
-	LL_RCC_PLL1_SetM(pll1_m);
-	while (LL_RCC_PLL1_GetM() != pll1_m) {
-	}
-	LL_RCC_PLL1_SetP(pll1_p);
-	while (LL_RCC_PLL1_GetP() != pll1_p) {
-	}
-	LL_RCC_PLL1_SetFRACV(pll1_fracn);
-	while (LL_RCC_PLL1_GetFRACV() != pll1_fracn) {
+	for (size_t i = 0; i < ARRAY_SIZE(plls); i++) {
+		if (update[i]) {
+			pll_off(&plls[i]);
+		}
 	}
 
-	LL_RCC_PLL1_Enable();
-	while (LL_RCC_PLL1_IsReady() != 1) {
+	for (size_t i = 0; i < ARRAY_SIZE(plls); i++) {
+		if (update[i]) {
+			pll_on(&plls[i]);
+		}
+		if (plls[i].enabled) {
+			stm32_reg_set_bits(&plls[i].regs->cr, plls[i].outputs);
+		}
 	}
 
-	stm32_reg_set_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVPEN);
-	while (stm32_reg_read_bits(&RCC->PLL1CR, RCC_PLL1CR_DIVPEN) != RCC_PLL1CR_DIVPEN) {
-	};
+	set_sel_div(&RCC->AXIDIVR, RCC_AXIDIVR_AXIDIV, RCC_DIV_AXI);
+	set_sel_div(&RCC->MLAHBDIVR, RCC_MLAHBDIVR_MLAHBDIV, RCC_DIV_LOG2(mlahb_prescaler));
+	set_sel_div(&RCC->APB1DIVR, RCC_APB1DIVR_APB1DIV, RCC_DIV_LOG2(apb1_prescaler));
+	set_sel_div(&RCC->APB2DIVR, RCC_APB2DIVR_APB2DIV, RCC_DIV_LOG2(apb2_prescaler));
+	set_sel_div(&RCC->APB3DIVR, RCC_APB3DIVR_APB3DIV, RCC_DIV_LOG2(apb3_prescaler));
+	set_sel_div(&RCC->APB4DIVR, RCC_APB4DIVR_APB4DIV, RCC_DIV_LOG2(apb4_prescaler));
+	set_sel_div(&RCC->APB5DIVR, RCC_APB5DIVR_APB5DIV, RCC_DIV_LOG2(apb5_prescaler));
+	set_sel_div(&RCC->APB6DIVR, RCC_APB6DIVR_APB6DIV, RCC_DIV_LOG2(apb6_prescaler));
 
-	LL_RCC_SetMPUClkSource(LL_RCC_MPU_CLKSOURCE_PLL1);
-	while (LL_RCC_GetMPUClkSource() != LL_RCC_MPU_CLKSOURCE_PLL1) {
-	}
-
-#endif
+	set_sel_div(&RCC->MPCKSELR, RCC_MPCKSELR_MPUSRC, MPU_SEL == RCC_KEEP ? mpu : MPU_SEL);
+	set_sel_div(&RCC->ASSCKSELR, RCC_ASSCKSELR_AXISSRC, AXI_SEL == RCC_KEEP ? axi : AXI_SEL);
+	set_sel_div(&RCC->MSSCKSELR, RCC_MSSCKSELR_MLAHBSSRC,
+		    MLAHB_SEL == RCC_KEEP ? mlahb : MLAHB_SEL);
 
 	return 0;
 }
