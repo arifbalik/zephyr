@@ -273,6 +273,12 @@ static int stm32_clock_control_get_subsys_rate(const struct device *dev,
 			return stm32_clock_control_get_eth_rate(LL_RCC_ETH1_CLKSOURCE, rate);
 		case LL_AHB6_GRP1_PERIPH_ETH2CK:
 			return stm32_clock_control_get_eth_rate(LL_RCC_ETH2_CLKSOURCE, rate);
+		case LL_AHB6_GRP1_PERIPH_SDMMC1:
+			*rate = LL_RCC_GetSDMMCClockFreq(LL_RCC_SDMMC1_CLKSOURCE);
+			break;
+		case LL_AHB6_GRP1_PERIPH_SDMMC2:
+			*rate = LL_RCC_GetSDMMCClockFreq(LL_RCC_SDMMC2_CLKSOURCE);
+			break;
 		default:
 			return -ENOTSUP;
 		}
