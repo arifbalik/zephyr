@@ -78,6 +78,18 @@ zephyr_library_sources_ifdef(CONFIG_AIROC_WIFI_BUS_SPI  ${hal_wifi_dir}/WHD/${wh
 # resources/resource_imp
 zephyr_library_sources(${hal_wifi_dir}/WHD/${whd_wifi_ver}/resources/resource_imp/whd_resources.c)
 
+# whd_resources.c includes cmsis_compiler.h before the CMSIS device header. On
+# Cortex-A that pulls in cmsis_cp15.h before __CORTEX_A is defined, which hides
+# the generic timer accessors core_ca.h uses later. Include the device header
+# first.
+if(CONFIG_CPU_AARCH32_CORTEX_A)
+  set_source_files_properties(
+    ${hal_wifi_dir}/WHD/${whd_wifi_ver}/resources/resource_imp/whd_resources.c
+    TARGET_DIRECTORY zephyr
+    PROPERTIES COMPILE_OPTIONS "-include;cmsis_core.h"
+  )
+endif()
+
 ############################################################################################################
 ## WIFI 5 devices
 ############################################################################################################
