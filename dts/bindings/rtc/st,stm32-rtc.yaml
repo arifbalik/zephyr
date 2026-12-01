@@ -44,6 +44,15 @@ properties:
       - 1
       - 512
 
+  lsco-output:
+    type: string
+    description: |
+      Drive the RTC clock (LSE) out on a low-speed clock output pin:
+      RTC_OUT1 ("out1") or RTC_OUT2_RMP ("out2-rmp"). STM32MP13 only.
+    enum:
+      - "out1"
+      - "out2-rmp"
+
   alarms-count:
     description: |
       Number of alarms supported by STM32 RTC device.

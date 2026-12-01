@@ -149,6 +149,17 @@ LOG_MODULE_REGISTER(rtc_stm32, CONFIG_RTC_LOG_LEVEL);
 
 #endif /* STM32_RTC_ALARM_ENABLED */
 
+#if DT_INST_NODE_HAS_PROP(0, lsco_output)
+BUILD_ASSERT(IS_ENABLED(CONFIG_SOC_SERIES_STM32MP13X), "lsco-output needs STM32MP13");
+
+#define RTC_STM32_CFGR_LSCOEN_POS	1U
+#define RTC_STM32_CFGR_LSCOEN_MSK	(0x3U << RTC_STM32_CFGR_LSCOEN_POS)
+#define RTC_STM32_LSCOEN_out1		1U
+#define RTC_STM32_LSCOEN_out2_rmp	2U
+#define RTC_STM32_LSCOEN \
+	_CONCAT(RTC_STM32_LSCOEN_, DT_INST_STRING_TOKEN(0, lsco_output))
+#endif
+
 struct rtc_stm32_config {
 	uint32_t async_prescaler;
 	uint32_t sync_prescaler;
@@ -302,6 +313,12 @@ static int rtc_stm32_configure(const struct device *dev)
 #ifdef RTC_CR_BYPSHAD
 	STM32_RTC_EnableBypassShadowReg(STM32_ARG(RTC));
 #endif /* RTC_CR_BYPSHAD */
+
+#if DT_INST_NODE_HAS_PROP(0, lsco_output)
+	/* RTC_CFGR, named OR in the STM32MP13 CMSIS header */
+	stm32_reg_modify_bits(&RTC->OR, RTC_STM32_CFGR_LSCOEN_MSK,
+			      RTC_STM32_LSCOEN << RTC_STM32_CFGR_LSCOEN_POS);
+#endif
 
 	LL_RTC_EnableWriteProtection(STM32_ARG(RTC));
 
