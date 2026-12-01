@@ -28,10 +28,16 @@ configdefault ETH_DRIVER
 configdefault OTP
 	default y if ETH_DRIVER && NVMEM
 
+# The RTC drives the 32 kHz sleep clock of the Wi-Fi module
+configdefault RTC
+	default y if WIFI_AIROC
+
 configdefault NET_IF_MAX_IPV4_COUNT
+	default 3 if WIFI_AIROC
 	default 2
 
 configdefault NET_IF_MAX_IPV6_COUNT
+	default 3 if WIFI_AIROC
 	default 2
 
 configdefault ZVFS_POLL_MAX

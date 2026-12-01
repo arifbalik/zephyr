@@ -426,7 +426,29 @@ csi_interface: &dcmipp {
 
 &rtc {
 	clocks = <&rcc STM32_CLOCK(APB5, 8)>, <&rcc STM32_SRC_LSE RTC_SEL(1)>;
+	/* 32 kHz sleep clock of the Wi-Fi module */
+	lsco-output = "out2-rmp";
 	status = "okay";
+};
+
+&sdmmc2 {
+	pinctrl-0 = <&sdmmc2_d0_pb14 &sdmmc2_d1_pb15
+		     &sdmmc2_d2_pb3 &sdmmc2_d3_pb4
+		     &sdmmc2_ck_pe3 &sdmmc2_cmd_pg6>;
+	pinctrl-names = "default";
+	pwr-gpios = <&mcp23017 11 GPIO_ACTIVE_HIGH>;
+	power-delay-ms = <50>;
+	min-bus-freq = <DT_FREQ_K(400)>;
+	max-bus-freq = <DT_FREQ_M(50)>;
+	hw-flow-control;
+	bus-width = <4>;
+	status = "okay";
+
+	wifi: airoc-wifi {
+		compatible = "infineon,airoc-wifi";
+		wifi-reg-on-gpios = <&mcp23017 11 GPIO_ACTIVE_HIGH>;
+		status = "okay";
+	};
 };
 
 &hash {
