@@ -38,8 +38,29 @@ BUILD_ASSERT((CONFIG_SDHC_BUFFER_ALIGNMENT % sizeof(uint32_t)) == 0U);
 #define SDHC_STM32_IDMA_SET_BUFFER(instance, addr) ((instance)->IDMABASE0 = (uint32_t)(addr))
 #endif
 
+/* SDIO definitions missing from older STM32Cube LL SDMMC drivers (STM32MP13) */
+#ifndef SDMMC_TRANSFER_MODE_SDIO
+#define SDMMC_TRANSFER_MODE_SDIO SDMMC_DCTRL_DTMODE_0
+#endif
+
+#ifndef SDMMC_SWDATATIMEOUT
+#define SDMMC_SWDATATIMEOUT 0xFFFFFFFFU
+#endif
+
+#ifndef SDMMC_SDIO_R5_ERRORBITS
+#define SDMMC_SDIO_R5_OUT_OF_RANGE            BIT(8)
+#define SDMMC_SDIO_R5_INVALID_FUNCTION_NUMBER BIT(9)
+#define SDMMC_SDIO_R5_GENERAL_UNKNOWN_ERROR   BIT(11)
+#define SDMMC_SDIO_R5_ILLEGAL_CMD             BIT(14)
+#define SDMMC_SDIO_R5_COM_CRC_FAILED          BIT(15)
+#define SDMMC_SDIO_R5_ERRORBITS                                                                    \
+	(SDMMC_SDIO_R5_COM_CRC_FAILED | SDMMC_SDIO_R5_ILLEGAL_CMD |                                \
+	 SDMMC_SDIO_R5_GENERAL_UNKNOWN_ERROR | SDMMC_SDIO_R5_INVALID_FUNCTION_NUMBER |             \
+	 SDMMC_SDIO_R5_OUT_OF_RANGE)
+#endif
+
 /* SDMMC data error flags */
-#define SDMMC_DATA_ERROR_FLAGS                                                                     \
+#define SDMMC_DATA_ERROR_FLAGS                                                                   \
 	(SDMMC_FLAG_DTIMEOUT | SDMMC_FLAG_DCRCFAIL | SDMMC_FLAG_RXOVERR | SDMMC_FLAG_TXUNDERR)
 
 /* SDMMC wait flags for RX operations */
