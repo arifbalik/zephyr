@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+config ZEPHYR_OPTEE_MODULE
+	bool
+
+menuconfig BUILD_WITH_OPTEE
+	bool "Build with OP-TEE as the TF-A BL32 image"
+	depends on BUILD_WITH_TFA
+	help
+	  Build OP-TEE OS along with the Zephyr image. TF-A loads OP-TEE as
+	  the BL32 secure payload and Zephyr as the BL33 image, which runs in
+	  the non-secure state.
+
+if BUILD_WITH_OPTEE
+
+config OPTEE_PLATFORM
+	string
+	help
+	  Platform name for the OP-TEE build system (PLATFORM= parameter).
+	  Boards set this in their Kconfig.defconfig file or set the
+	  OPTEE_PLATFORM CMake variable.
+
+endif # BUILD_WITH_OPTEE

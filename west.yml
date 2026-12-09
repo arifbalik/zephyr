@@ -23,6 +23,8 @@ manifest:
       url-base: https://github.com/zephyrproject-rtos
     - name: babblesim
       url-base: https://github.com/BabbleSim
+    - name: arifbalik
+      url-base: https://github.com/arifbalik
 
   group-filter: [-babblesim, -optional, -testing]
 
@@ -359,6 +361,12 @@ manifest:
     - name: openthread
       revision: 123c5b2022d04122e9fbb42fce4999b5f73b540e
       path: modules/lib/openthread
+    - name: optee_os
+      remote: arifbalik
+      revision: 35c357b5e5897734cc20a70113bfe8ae04ea1718
+      path: modules/tee/optee/optee_os
+      groups:
+        - tee
     - name: percepio
       path: modules/debug/percepio
       revision: f5f2f01f2830cf7082ac3264887aaaade213d568

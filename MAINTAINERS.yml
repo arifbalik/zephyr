@@ -7917,6 +7917,11 @@ West:
   labels:
     - "area: OpenThread"
 
+"West project: optee_os":
+  status: odd fixes
+  files:
+    - modules/optee/
+
 "West project: percepio":
   status: maintained
   maintainers:
