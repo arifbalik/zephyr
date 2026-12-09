@@ -44,6 +44,7 @@ config ARM
 	select ARCH_HAS_THREAD_LOCAL_STORAGE if CPU_AARCH32_CORTEX_R || CPU_CORTEX_M || CPU_AARCH32_CORTEX_A
 	select BARRIER_OPERATIONS_ARCH
 	select ARCH_HAS_IRQ_OFFLOAD_NESTED if CPU_AARCH32_CORTEX_A || CPU_AARCH32_CORTEX_R
+	select HAS_ARM_SMCCC if CPU_AARCH32_CORTEX_A
 	select ARCH_HAS_SEMIHOST
 	select ARCH_HAS_ISR_TABLES_LOCAL_DECLARATION
 	select ARCH_SUPPORTS_ROM_OFFSET
@@ -1088,6 +1089,12 @@ config ARCH_HAS_THREAD_PRIV_STACK_SPACE_GET
 
 config ARCH_HAS_HW_SHADOW_STACK
 	bool
+
+config HAS_ARM_SMCCC
+	bool
+	help
+	  Include support for the Secure Monitor Call (SMC) and Hypervisor
+	  Call (HVC) instructions on Armv7 and above architectures.
 
 #
 # Other architecture related options

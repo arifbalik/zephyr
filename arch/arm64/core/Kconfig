@@ -147,12 +147,6 @@ config CPU_CORTEX_R82
 	help
 	  This option signifies the use of a Cortex-R82 CPU
 
-config HAS_ARM_SMCCC
-	bool
-	help
-	  Include support for the Secure Monitor Call (SMC) and Hypervisor
-	  Call (HVC) instructions on Armv7 and above architectures.
-
 config NUM_IRQS
 	int
 
