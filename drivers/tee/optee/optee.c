@@ -4,7 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#if defined(CONFIG_ARM)
+#include <zephyr/arch/arm/arm-smccc.h>
+#else
 #include <zephyr/arch/arm64/arm-smccc.h>
+#endif
 #include <zephyr/drivers/tee.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/bitarray.h>
@@ -155,7 +159,7 @@ static int param_to_msg_param(const struct tee_param *param, unsigned int num_pa
 static void msg_param_to_tmp_mem(struct tee_param *p, uint32_t attr,
 				 const struct optee_msg_param *mp)
 {
-	struct tee_shm *shm = (struct tee_shm *)mp->u.tmem.shm_ref;
+	struct tee_shm *shm = (struct tee_shm *)(uintptr_t)mp->u.tmem.shm_ref;
 
 	p->attr = TEE_PARAM_ATTR_TYPE_MEMREF_INPUT + attr - OPTEE_MSG_ATTR_TYPE_TMEM_INPUT;
 	p->b = mp->u.tmem.size;
@@ -312,7 +316,7 @@ static int cmd_alloc_suppl(const struct device *dev, size_t sz, struct tee_shm *
 		return ret;
 	}
 
-	ret = tee_add_shm(dev, (void *)param.c, 0, param.b, 0, shm);
+	ret = tee_add_shm(dev, (void *)(uintptr_t)param.c, 0, param.b, 0, shm);
 
 	return ret;
 }
@@ -323,7 +327,7 @@ static void cmd_free_suppl(const struct device *dev, struct tee_shm *shm)
 
 	param.attr = TEE_PARAM_ATTR_TYPE_VALUE_INOUT;
 	param.a = OPTEE_RPC_SHM_TYPE_APPL;
-	param.b = (uint64_t)shm;
+	param.b = (uintptr_t)shm;
 	param.c = 0;
 
 	optee_call_supp(dev, OPTEE_RPC_CMD_SHM_FREE, 1, &param);
@@ -381,7 +385,7 @@ static void handle_cmd_alloc(const struct device *dev, struct optee_msg_arg *arg
 	arg->params[0].attr = OPTEE_MSG_ATTR_TYPE_TMEM_OUTPUT | OPTEE_MSG_ATTR_NONCONTIG;
 	arg->params[0].u.tmem.buf_ptr = pl_phys_and_offset;
 	arg->params[0].u.tmem.size = shm->size;
-	arg->params[0].u.tmem.shm_ref = (uint64_t)shm;
+	arg->params[0].u.tmem.shm_ref = (uintptr_t)shm;
 	arg->ret = TEEC_SUCCESS;
 	return;
 out:
@@ -399,10 +403,10 @@ static void handle_cmd_free(const struct device *dev, struct optee_msg_arg *arg)
 
 	switch (arg->params[0].u.value.a) {
 	case OPTEE_RPC_SHM_TYPE_KERNEL:
-		rc = tee_rm_shm(dev, (struct tee_shm *)arg->params[0].u.value.b);
+		rc = tee_rm_shm(dev, (struct tee_shm *)(uintptr_t)arg->params[0].u.value.b);
 		break;
 	case OPTEE_RPC_SHM_TYPE_APPL:
-		cmd_free_suppl(dev, (struct tee_shm *)arg->params[0].u.value.b);
+		cmd_free_suppl(dev, (struct tee_shm *)(uintptr_t)arg->params[0].u.value.b);
 		break;
 	default:
 		arg->ret = TEEC_ERROR_BAD_PARAMETERS;
@@ -659,7 +663,7 @@ static void handle_rpc_call(const struct device *dev, struct optee_rpc_param *pa
 				 param->a1,
 				 TEE_SHM_ALLOC, &shm)) {
 			u64_to_regs((uint64_t)k_mem_phys_addr(shm->addr), &param->a1, &param->a2);
-			u64_to_regs((uint64_t)shm, &param->a4, &param->a5);
+			u64_to_regs((uintptr_t)shm, &param->a4, &param->a5);
 		} else {
 			param->a1 = 0;
 			param->a2 = 0;
@@ -668,14 +672,14 @@ static void handle_rpc_call(const struct device *dev, struct optee_rpc_param *pa
 		}
 		break;
 	case OPTEE_SMC_RPC_FUNC_FREE:
-		shm = (struct tee_shm *)regs_to_u64(param->a1, param->a2);
+		shm = (struct tee_shm *)(uintptr_t)regs_to_u64(param->a1, param->a2);
 		tee_rm_shm(dev, shm);
 		break;
 	case OPTEE_SMC_RPC_FUNC_FOREIGN_INTR:
 		/* Foreign interrupt was raised */
 		break;
 	case OPTEE_SMC_RPC_FUNC_CMD:
-		shm = (struct tee_shm *)regs_to_u64(param->a1, param->a2);
+		shm = (struct tee_shm *)(uintptr_t)regs_to_u64(param->a1, param->a2);
 		res = handle_func_rpc_call(dev, shm, pages);
 		break;
 	default:
@@ -1002,7 +1006,7 @@ static int optee_shm_register(const struct device *dev, struct tee_shm *shm)
 	msg_arg->params->attr = OPTEE_MSG_ATTR_TYPE_TMEM_OUTPUT | OPTEE_MSG_ATTR_NONCONTIG;
 	msg_arg->num_params = 1;
 	msg_arg->params->u.tmem.buf_ptr = pl_phys_and_offset;
-	msg_arg->params->u.tmem.shm_ref = (uint64_t)shm;
+	msg_arg->params->u.tmem.shm_ref = (uintptr_t)shm;
 	msg_arg->params->u.tmem.size = shm->size;
 
 	if (optee_call(dev, msg_arg)) {
@@ -1035,7 +1039,7 @@ static int optee_shm_unregister(const struct device *dev, struct tee_shm *shm)
 	msg_arg->cmd = OPTEE_MSG_CMD_UNREGISTER_SHM;
 	msg_arg->num_params = 1;
 	msg_arg->params[0].attr = OPTEE_MSG_ATTR_TYPE_RMEM_INPUT;
-	msg_arg->params[0].u.rmem.shm_ref = (uint64_t)shm;
+	msg_arg->params[0].u.rmem.shm_ref = (uintptr_t)shm;
 
 	if (optee_call(dev, msg_arg)) {
 		rc = -EINVAL;
@@ -1064,7 +1068,7 @@ static int optee_suppl_recv(const struct device *dev, uint32_t *func, unsigned i
 			}
 
 			if (*num_params < req->num_params) {
-				LOG_ERR("Not enough space for params, need at least %lu",
+				LOG_ERR("Not enough space for params, need at least %zu",
 					req->num_params);
 				k_mutex_unlock(&supp->mutex);
 				return -EINVAL;
@@ -1103,7 +1107,7 @@ static int optee_suppl_send(const struct device *dev, unsigned int ret, unsigned
 		supp->current = NULL;
 	} else {
 		if (supp->current) {
-			LOG_ERR("Invalid number of parameters, expected %lu or more, got %u",
+			LOG_ERR("Invalid number of parameters, expected %zu or more, got %u",
 				supp->current->num_params, num_params);
 		} else {
 			LOG_ERR("No current request, but called with num_params=%u", num_params);
