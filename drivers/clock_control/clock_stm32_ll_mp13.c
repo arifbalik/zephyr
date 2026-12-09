@@ -354,6 +354,15 @@ static int stm32_clock_control_init(const struct device *dev)
 {
 	ARG_UNUSED(dev);
 
+	if (IS_ENABLED(CONFIG_ARMV7_A_NS)) {
+		/*
+		 * The secure firmware owns the oscillators, the PLLs and the
+		 * system clock muxes and dividers. Keep its settings, the
+		 * rates are read back from the RCC registers.
+		 */
+		return 0;
+	}
+
 	set_up_fixed_clock_sources();
 
 #if STM32_SYSCLK_SRC_HSE
