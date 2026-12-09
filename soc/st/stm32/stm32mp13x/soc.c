@@ -58,10 +58,13 @@ void soc_early_init_hook(void)
 	barrier_isync_fence_full();
 
 	/*
-	 * STM32MP13 makes Zephyr run in secure mode only. In these conditions,
-	 * unconditionally set all GIC interrupts as part of group 0 (secure).
+	 * In secure state, set all GIC interrupts as part of group 0 (secure).
+	 * In non-secure state, the secure firmware has already put the
+	 * non-secure interrupts in group 1.
 	 */
-	gic_secure_group_init();
+	if (!IS_ENABLED(CONFIG_ARMV7_A_NS)) {
+		gic_secure_group_init();
+	}
 
 	if (IS_ENABLED(CONFIG_SOC_STM32MP13X_SECURE_DEBUG)) {
 		BSEC->BSEC_DENABLE |= BSEC_DENABLE_DBGEN | BSEC_DENABLE_NIDEN |

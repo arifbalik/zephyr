@@ -22,6 +22,7 @@ if SOC_SERIES_STM32MP13X
 
 config SOC_STM32MP13X_SECURE_DEBUG
 	bool "Secure state debug"
+	depends on !ARMV7_A_NS
 	help
 	  Zephyr runs in secure state, where the Boot ROM leaves invasive and
 	  non-invasive debug disabled. This option enables both at boot in the
