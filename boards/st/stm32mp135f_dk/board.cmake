@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 if(CONFIG_BUILD_WITH_TFA)
-  # TF-A BL2 runs Zephyr as BL32. BL2 itself comes from the microSD card, or
-  # from the host over USB in serial boot. TF-A has no SP_min for STM32MP13;
+  # TF-A BL2 runs Zephyr as BL32, or with CONFIG_BUILD_WITH_OPTEE, OP-TEE as
+  # BL32 and Zephyr as BL33. BL2 itself comes from the microSD card, or from
+  # the host over USB in serial boot. TF-A has no SP_min for STM32MP13;
   # AARCH32_SP=optee makes BL2 load and start a BL32. The FIP is packed in
   # soc/st/stm32/stm32mp13x.
   set(TFA_PLAT "stm32mp1")
+  set(OPTEE_PLATFORM "stm32mp1-135F_DK")
   set(TFA_EXTRA_ARGS
     "ARCH=aarch32;ARM_ARCH_MAJOR=7;AARCH32_SP=optee"
     "DTB_FILE_NAME=stm32mp135f-dk.dtb;STM32MP_SDMMC=1;STM32MP_USB_PROGRAMMER=1"
