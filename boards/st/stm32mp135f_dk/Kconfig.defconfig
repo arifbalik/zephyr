@@ -28,4 +28,9 @@ configdefault NET_IF_MAX_IPV6_COUNT
 configdefault ZVFS_POLL_MAX
 	default 8
 
+# The ns variant runs after OP-TEE: build it when the module is there,
+# otherwise OPTEE_BIN_DIR has to give prebuilt images
+configdefault BUILD_WITH_OPTEE
+	default y if BOARD_STM32MP135F_DK_STM32MP135FXX_NS
+
 endif # BOARD_STM32MP135F_DK

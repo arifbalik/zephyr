@@ -1,0 +1,101 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * Zephyr runs in non-secure state as TF-A BL33, started by OP-TEE. OP-TEE
+ * keeps SYSRAM, the DDR from 0xdd000000, BSEC, HASH, the RTC and I2C4 with
+ * the PMIC secure.
+ */
+
+#include "stm32mp135f_dk.dts"
+
+/* The ethernet controllers need SYSRAM for their descriptors and BSEC */
+/delete-node/ &mac0;
+/delete-node/ &mac1;
+/delete-node/ &eth_ram;
+/delete-node/ &sysram;
+/delete-node/ &ddr_data;
+
+/* TF-A loads BL33 at the start of the DDR, 4 MiB at most */
+&ddr_code {
+	reg = <0xc0000000 DT_SIZE_M(4)>;
+};
+
+/ {
+	firmware {
+		optee: optee {
+			compatible = "linaro,optee-tz";
+			method = "smc";
+		};
+	};
+
+	/* The rest of the DDR up to the secure framebuffer of OP-TEE */
+	ddr_data: memory@c0400000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0xc0400000 0x1cc00000>;
+		zephyr,memory-region = "DDR_DATA";
+	};
+};
+
+&bsec {
+	status = "disabled";
+};
+
+&hash {
+	status = "disabled";
+};
+
+&rtc {
+	status = "disabled";
+};
+
+&i2c4 {
+	status = "disabled";
+};
+
+&pmic {
+	status = "disabled";
+};
+
+/* Non-secure software enables these clocks in the non-secure registers */
+&exti {
+	clocks = <&rcc STM32_CLOCK(APB3_NS, 0)>;
+};
+
+&gpioa {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 0)>;
+};
+
+&gpiob {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 1)>;
+};
+
+&gpioc {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 2)>;
+};
+
+&gpiod {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 3)>;
+};
+
+&gpioe {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 4)>;
+};
+
+&gpiof {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 5)>;
+};
+
+&gpiog {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 6)>;
+};
+
+&gpioh {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 7)>;
+};
+
+&gpioi {
+	clocks = <&rcc STM32_CLOCK(AHB4_NS, 8)>;
+};
