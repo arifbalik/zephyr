@@ -380,6 +380,50 @@ static void u64_to_regs(uint64_t val, unsigned long *reg0, unsigned long *reg1)
 	*reg1 = val;
 }
 
+static void open_session_call(unsigned long a0, unsigned long a1, unsigned long a2,
+			      unsigned long a3, unsigned long a4, unsigned long a5,
+			      unsigned long a6, unsigned long a7, struct arm_smccc_res *res)
+{
+	struct optee_msg_arg *arg = (struct optee_msg_arg *)regs_to_u64(a1, a2);
+
+	zassert_equal(arg->cmd, OPTEE_MSG_CMD_OPEN_SESSION, "Wrong cmd %u", arg->cmd);
+	zassert_equal(arg->num_params, 3, "Wrong num_params %u", arg->num_params);
+
+	/* The TA returns a value in its parameter, after the two meta parameters */
+	arg->params[2].u.value.a = 4444;
+	arg->session = 7;
+	res->a0 = OPTEE_SMC_RETURN_OK;
+}
+
+ZTEST(optee_test_suite, test_open_session_params)
+{
+	int ret;
+	uint32_t session_id;
+	struct tee_open_session_arg arg = {};
+	struct tee_param param = {};
+	const struct device *const dev = DEVICE_DT_GET_ONE(linaro_optee_tz);
+
+	zassert_not_null(dev, "Unable to get dev");
+
+	t_call.pending = 1;
+	t_call.num = 0;
+	t_call.smc_cb = open_session_call;
+
+	arg.uuid[0] = 111;
+	arg.clnt_login = TEEC_LOGIN_PUBLIC;
+	param.attr = TEE_PARAM_ATTR_TYPE_VALUE_INOUT;
+	param.a = 3333;
+	ret = tee_open_session(dev, &arg, 1, &param, &session_id);
+	zassert_ok(ret, "tee_open_session failed with code %d", ret);
+	zassert_equal(session_id, 7, "Wrong session %u", session_id);
+	zassert_equal(param.a, 4444, "Wrong output value %llu", param.a);
+
+	t_call.smc_cb = fast_call;
+	ret = tee_close_session(dev, session_id);
+	zassert_ok(ret, "close_session failed with code %d", ret);
+	t_call.pending = 0;
+}
+
 uint64_t g_shm_ref;
 uint64_t g_func_shm_ref;
 
