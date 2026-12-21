@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
 # SPDX-License-Identifier: Apache-2.0
 
+import hashlib
 import importlib
 import logging
 import os
@@ -777,7 +778,7 @@ class SPDX3Serializer:
         self, license_str: str
     ) -> spdx.simplelicensing_LicenseExpression | None:
         """Create a license expression object and add it to elements."""
-        if not license_str or license_str == NOASSERTION:
+        if not license_str or license_str in (NOASSERTION, "NONE"):
             return None
 
         license_expr = spdx.simplelicensing_LicenseExpression()
@@ -785,10 +786,14 @@ class SPDX3Serializer:
         # spdx.org does not serve SPDX 3 elements at https://spdx.org/licenses/<id>,
         # and defining that IRI in every build would give it one creationInfo per build.
         namespace = self.sbom_data.namespace_prefix.rstrip("/")
-        # Normalize the license string for use in URI
-        normalized = normalize_spdx_name(
-            license_str.replace(" ", "-").replace("(", "").replace(")", "")
-        )
+        # Normalize the license string for use in URI; append a short hash when
+        # normalization is lossy (e.g. drops parentheses or rewrites operators) so
+        # distinct expressions never collide on the same element ID.
+        hyphenated = license_str.replace(" ", "-")
+        normalized = normalize_spdx_name(hyphenated.replace("(", "").replace(")", ""))
+        if normalized != hyphenated:
+            digest = hashlib.sha256(license_str.encode("utf-8")).hexdigest()[:8]
+            normalized = f"{normalized}-{digest}"
         license_expr._id = f"{namespace}/licenses/{normalized}"
 
         license_expr.simplelicensing_licenseExpression = license_str
@@ -805,6 +810,8 @@ class SPDX3Serializer:
         """Return the SPDX 3 target ID for a license value."""
         if not license_str or license_str == NOASSERTION:
             return spdx.expandedlicensing_IndividualLicensingInfo.NoAssertionLicense
+        if license_str == "NONE":
+            return spdx.expandedlicensing_IndividualLicensingInfo.NoneLicense
 
         license_expr = self._create_license_expression(license_str)
         return license_expr._id if license_expr else None

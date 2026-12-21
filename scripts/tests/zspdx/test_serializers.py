@@ -101,3 +101,58 @@ class TestSPDX3Serialization:
             if isinstance(o, spdx.software_Package) and o.name == "other-deps"
         )
         assert package.externalIdentifier == []
+
+    def test_license_expression_no_id_collision(self, make_graph, module_component, spdx3_documents):
+        expr_a = "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+        expr_b = "Apache-2.0 OR (MIT AND BSD-3-Clause)"
+        comp_a = module_component("comp-a")
+        comp_a.concluded_license = expr_a
+        comp_b = module_component("comp-b")
+        comp_b.concluded_license = expr_b
+        spdx, documents = spdx3_documents(make_graph(comp_a, comp_b))
+
+        objs = documents[DEPS_DOCUMENT].objects
+        exprs = {
+            o._id: o.simplelicensing_licenseExpression
+            for o in objs
+            if isinstance(o, spdx.simplelicensing_LicenseExpression)
+        }
+        assert {expr_a, expr_b}.issubset(exprs.values())
+
+        pkg_ids = {
+            o._id: o.name for o in objs if isinstance(o, spdx.software_Package)
+        }
+        concluded = {}
+        for o in objs:
+            if (
+                isinstance(o, spdx.Relationship)
+                and o.relationshipType == spdx.RelationshipType.hasConcludedLicense
+                and o.from_._id in pkg_ids
+            ):
+                concluded[pkg_ids[o.from_._id]] = [exprs[t._id] for t in o.to]
+        assert concluded == {"comp-a": [expr_a], "comp-b": [expr_b]}
+
+    def test_none_license_uses_individual_none(self, make_graph, module_component, spdx3_documents):
+        comp = module_component("comp-none")
+        comp.concluded_license = "NONE"
+        spdx, documents = spdx3_documents(make_graph(comp))
+
+        objs = documents[DEPS_DOCUMENT].objects
+        expr_vals = [
+            o.simplelicensing_licenseExpression
+            for o in objs
+            if isinstance(o, spdx.simplelicensing_LicenseExpression)
+        ]
+        assert "NONE" not in expr_vals
+
+        pkg = next(o for o in objs if isinstance(o, spdx.software_Package) and o.name == "comp-none")
+        rel = next(
+            o
+            for o in objs
+            if isinstance(o, spdx.Relationship)
+            and o.relationshipType == spdx.RelationshipType.hasConcludedLicense
+            and o.from_._id == pkg._id
+        )
+        assert [t._id if hasattr(t, "_id") else t for t in rel.to] == [
+            spdx.expandedlicensing_IndividualLicensingInfo.NoneLicense
+        ]
